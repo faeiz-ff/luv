@@ -217,6 +217,18 @@ impl<'a> Lexer<'a> {
         self.insert_newline = self.can_insert_newline(&tok.kind);
         Ok(tok)
     }
+
+    pub fn lex_all(&mut self) -> Result<Vec<Token>, LexerError> {
+        let mut out: Vec<Token> = Vec::new();
+        loop {
+            let tok = self.lex()?;
+            out.push(tok);
+            if self.curr() == None {
+                break;
+            }
+        }
+        Ok(out)
+    }
 }
 
 #[cfg(test)]

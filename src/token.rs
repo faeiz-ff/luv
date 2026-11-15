@@ -23,7 +23,7 @@ pub enum Kind {
     Eof,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Token {
     pub kind: Kind,
     pub line: usize,
