@@ -1,4 +1,4 @@
-use crate::token::{Kind, Token};
+use crate::token::{Token, TokenKind};
 
 pub struct Lexer<'a> {
     src: &'a str,
@@ -29,7 +29,7 @@ impl<'a> Lexer<'a> {
 
     fn eof(&self) -> Token {
         Token {
-            kind: Kind::Eof,
+            kind: TokenKind::Eof,
             line: self.line,
             start: self.pos,
             end: self.pos + 1,
@@ -61,6 +61,13 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    fn peek_match(&self, ch: u8, th: TokenKind, el: TokenKind) -> TokenKind {
+        let Some(peek) = self.peek() else {
+            return el;
+        };
+        if peek == ch { th } else { el }
+    }
+
     fn lex_number(&mut self) -> Result<Token, LexerError> {
         let start = self.pos;
         let mut is_float = false;
@@ -79,9 +86,9 @@ impl<'a> Lexer<'a> {
 
         return Ok(Token {
             kind: if is_float {
-                Kind::FloatLiteral
+                TokenKind::FloatLiteral
             } else {
-                Kind::IntLiteral
+                TokenKind::IntLiteral
             },
             line: self.line,
             start,
@@ -89,11 +96,32 @@ impl<'a> Lexer<'a> {
         });
     }
 
-    fn lex_keyword(&self, start: usize) -> Option<Kind> {
+    fn lex_keyword(&self, start: usize) -> Option<TokenKind> {
         let lexeme = &self.src[start..self.pos];
         let kind = match lexeme {
-            "if" => Kind::If,
-            "let" => Kind::Let,
+            "if" => TokenKind::If,
+            "or" => TokenKind::Or,
+            "let" => TokenKind::Let,
+            "var" => TokenKind::Var,
+            "for" => TokenKind::For,
+            "use" => TokenKind::Use,
+            "try" => TokenKind::Try,
+            "mod" => TokenKind::Mod,
+            "fun" => TokenKind::Fun,
+            "nil" => TokenKind::Nil,
+            "and" => TokenKind::And,
+            "not" => TokenKind::Not,
+            "enum" => TokenKind::Enum,
+            "unit" => TokenKind::Unit,
+            "elif" => TokenKind::Elif,
+            "else" => TokenKind::Else,
+            "true" | "false" => TokenKind::BoolLiteral,
+            "union" => TokenKind::Union,
+            "break" => TokenKind::Break,
+            "defer" => TokenKind::Defer,
+            "struct" => TokenKind::Struct,
+            "return" => TokenKind::Return,
+            "continue" => TokenKind::Continue,
             _ => return None,
         };
 
@@ -111,7 +139,7 @@ impl<'a> Lexer<'a> {
 
         let kind = match self.lex_keyword(start) {
             Some(kind) => kind,
-            None => Kind::Identifier,
+            None => TokenKind::Identifier,
         };
 
         Token {
@@ -130,20 +158,26 @@ impl<'a> Lexer<'a> {
         };
 
         let kind = match ch {
-            b'+' => Kind::Plus,
-            b'-' => Kind::Minus,
-            b'*' => Kind::Star,
-            b'/' => Kind::Slash,
-            b';' => Kind::Semicolon,
-            b',' => Kind::Comma,
-            b'\n' => Kind::Newline,
-            b'(' => Kind::LParen,
-            b')' => Kind::RParen,
-            b'{' => Kind::LCurly,
-            b'}' => Kind::RCurly,
-            b'[' => Kind::LSquare,
-            b']' => Kind::RSquare,
-            b'=' => Kind::Equal,
+            b'+' => self.peek_match(b'=', TokenKind::PlusEqual, TokenKind::Plus),
+            b'-' => self.peek_match(b'=', TokenKind::MinusEqual, TokenKind::Minus),
+            b'*' => self.peek_match(b'=', TokenKind::StarEqual, TokenKind::Star),
+            b'/' => self.peek_match(b'=', TokenKind::SlashEqual, TokenKind::Slash),
+            b'=' => self.peek_match(b'=', TokenKind::EqualEqual, TokenKind::Equal),
+            b'%' => self.peek_match(b'=', TokenKind::ModulusEqual, TokenKind::Modulus),
+            b'<' => self.peek_match(b'=', TokenKind::LAngleEqual, TokenKind::LAngle),
+            b'>' => self.peek_match(b'=', TokenKind::RAngleEqual, TokenKind::RAngle),
+            b'!' => self.peek_match(b'=', TokenKind::BangEqual, TokenKind::Bang),
+            b'.' => self.peek_match(b'.', TokenKind::DotDot, TokenKind::Dot),
+            b'&' => TokenKind::Ampersand,
+            b';' => TokenKind::Semicolon,
+            b',' => TokenKind::Comma,
+            b'\n' => TokenKind::Newline,
+            b'(' => TokenKind::LParen,
+            b')' => TokenKind::RParen,
+            b'{' => TokenKind::LCurly,
+            b'}' => TokenKind::RCurly,
+            b'[' => TokenKind::LSquare,
+            b']' => TokenKind::RSquare,
             _ => return Err(LexerError::UnknownSymbol),
         };
 
@@ -183,10 +217,14 @@ impl<'a> Lexer<'a> {
         self.skip_whitespace();
     }
 
-    fn can_insert_newline(&self, kind: &Kind) -> bool {
+    fn can_insert_newline(&self, kind: &TokenKind) -> bool {
         matches!(
             kind,
-            Kind::Identifier | Kind::IntLiteral | Kind::RParen | Kind::RCurly | Kind::RSquare
+            TokenKind::Identifier
+                | TokenKind::IntLiteral
+                | TokenKind::RParen
+                | TokenKind::RCurly
+                | TokenKind::RSquare
         )
     }
 
@@ -234,15 +272,15 @@ impl<'a> Lexer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Kind::*;
+    use TokenKind::*;
 
-    fn token_kinds(src: &str) -> Vec<Kind> {
+    fn token_kinds(src: &str) -> Vec<TokenKind> {
         let mut l = Lexer::from(src);
-        let mut out: Vec<Kind> = Vec::new();
+        let mut out: Vec<TokenKind> = Vec::new();
 
         loop {
             let tok = l.lex().expect("Unexpected");
-            if tok.kind == Kind::Eof {
+            if tok.kind == TokenKind::Eof {
                 break;
             }
             out.push(tok.kind);
