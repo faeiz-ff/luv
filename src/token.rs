@@ -56,6 +56,7 @@ pub enum TokenKind {
     Union,
     Defer,
     Break,
+    Print, // TODO! Dont do this
     Struct,
     Return,
     Continue,

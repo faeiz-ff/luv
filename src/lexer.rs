@@ -119,6 +119,7 @@ impl<'a> Lexer<'a> {
             "union" => TokenKind::Union,
             "break" => TokenKind::Break,
             "defer" => TokenKind::Defer,
+            "print" => TokenKind::Print,
             "struct" => TokenKind::Struct,
             "return" => TokenKind::Return,
             "continue" => TokenKind::Continue,
@@ -222,6 +223,7 @@ impl<'a> Lexer<'a> {
             kind,
             TokenKind::Identifier
                 | TokenKind::IntLiteral
+                | TokenKind::BoolLiteral
                 | TokenKind::RParen
                 | TokenKind::RCurly
                 | TokenKind::RSquare

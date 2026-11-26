@@ -1,36 +1,61 @@
 use crate::token::Token;
 
-#[derive(Debug, Clone, Copy)]
-pub struct AstRef(usize);
-
-#[derive(Debug)]
-pub enum Ast {
+#[derive(Debug, Clone)]
+pub enum ExprKind {
+    Nil,
+    IntLiteral,
+    BoolLiteral,
+    Identifier,
+    Grouping(Box<Expr>),
+    UnaryOp(Box<Expr>),
     BinOp {
-        left: AstRef,
-        op: Token,
-        right: AstRef,
+        left: Box<Expr>,
+        right: Box<Expr>,
     },
-
-    IntLiteral(Token),
+    If {
+        cond: Box<Expr>,
+        then: Box<Expr>,
+        els: Box<Expr>,
+    },
+    FunCall {
+        name: Box<Expr>,
+        args: Vec<Expr>,
+    },
 }
 
-pub struct AstPool(pub Vec<Ast>);
+#[derive(Debug, Clone)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub token: Token,
+}
 
-impl AstPool {
-    pub fn new() -> AstPool {
-        AstPool(vec![])
-    }
+#[derive(Debug)]
+pub enum StmtKind {
+    Var(Token, Box<Expr>), // TODO! Explicit Typing
+    Print(Box<Expr>),
+    Fun {
+        // generics
+        params: Vec<(Token, Type)>,
+        return_type: Box<Type>, // TODO: Named retvals
+        block: Vec<Stmt>,
+    },
+    Return(Vec<Expr>),
+    Expr(Box<Expr>),
+}
 
-    pub fn add(&mut self, ast: Ast) -> AstRef {
-        self.0.push(ast);
-        AstRef(self.0.len())
-    }
+#[derive(Debug)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub token: Token,
+}
 
-    pub fn get_mut(&mut self, r: AstRef) -> Option<&mut Ast> {
-        self.0.get_mut(r.0 as usize)
-    }
+#[derive(Debug)]
+pub enum TypeKind {
+    Int,
+}
 
-    pub fn get(&self, r: AstRef) -> Option<&Ast> {
-        self.0.get(r.0 as usize)
-    }
+#[derive(Debug)]
+pub struct Type {
+    pub kind: TypeKind,
+    pub token: Token,
 }

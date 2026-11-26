@@ -1,0 +1,132 @@
+let malloc = import c.stdlib
+
+let DynArray[T] = struct {
+    items *T
+    length size_t
+    capacity size_t
+}
+
+let DynArray[T].init_capacity size_t = 8
+
+let DynArray[T].empty = DynArray[T] {
+    items = nil
+    length = 0
+    capacity = 0
+}
+
+fun DynArray[T].ensure_capacity(arr *DynArray[T], expected_capacity usize) (err i32) {
+    if arr.capacity < expected_capacity {
+        let old_capacity = arr.capacity
+        defer if err != nil { arr.capacity = old_capacity }
+
+        if arr.capacity == 0 {
+            arr.capacity = DynArray[T].init_capacity
+        }
+
+        for arr.capacity < expected_capacity {
+            arr.capacity *= 2
+        }
+
+        arr.items, err = global_allocator.realloc[T](arr.items, arr.capacity)
+    }
+    return nil
+}
+
+fun DynArray[T].push(arr *DynArray[T], thing T) i32 {
+    try arr.ensure_capacity(arr.length + 1)
+    arr.items[arr.length] = thing 
+    arr.length += 1
+    return nil
+}
+
+fun DynArray[T].free(arr *DynArray[T]) {
+    global_allocator.free(arr.items)
+    arr.items = nil
+    arr.length = 0
+    arr.capacity = 0
+}
+
+let DynArray[T].Ctx = struct {
+    arr *DynArray[T]
+    index usize
+}
+
+fun DynArray[T].iter(arr *DynArray[T]) Iter[DynArray[T].Ctx, T] {
+    let Ctx = DynArray[T].Ctx
+    return Iter[Ctx, T] {
+        ctx = Ctx { arr = arr, index = 0 }   
+        fn = fun (context *void) (T, bool) {
+            var ctx = cast[*Ctx](context)
+            if ctx.index < ctx.arr.length {
+                ctx.index += 1
+                return ctx.arr.items.(ctx.index - 1), true
+            } else {
+                return _, false
+            }
+        }
+    }
+}
+
+let Iterable[T] = interface {
+    fun next() (T, bool)
+}
+
+let Order = enum {
+    Less,
+    Equal,
+    Greater
+}
+
+let Comparable[T] = interface {
+    fun compare(T) Order
+}
+
+let Fraction = struct {
+    numer int
+    denom int
+}
+
+fun Fraction.compare(self Fraction, other Fraction) Order {
+    ...
+}
+
+let Iter[Ctx, T] = struct {
+    ctx Ctx,
+    fn fun(*Ctx) (T, bool)
+}
+
+fun Iter[Ctx, T].next(i *Iter[Ctx, T]) (T, bool) {
+    return i.fn(i.ctx.&)
+}
+
+let Expr = union[enum] {
+    Nil ()
+    Int int
+    Bool bool
+}
+
+fun main() int {
+    var arr = DynArray[Expr].empty
+    defer arr.free()
+
+    for var i = 0; i < 10; i++ {
+        var perr = arr.push(.Int(1))
+        if perr != nil {
+            return perr
+        }
+    }
+
+    var it = arr.iter();
+    for var val, done = it.next(); !done; val, done = it.next() {
+        switch var data, tag = val; tag {
+            Type.Nil: 
+                print("nil")
+            Type.Int:
+                print("{d}", data.Int)
+            Type.Bool:
+                print("{b}", data.Bool)
+        }
+    }
+
+    return 0
+}
