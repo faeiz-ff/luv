@@ -1,0 +1,361 @@
+def fmt = struct {}
+
+// spec letters: {d} int    {u} size    {x} size in hex    {s} str
+//               {b} bool   {c} byte    {f} float          {{ and }} are literal braces
+def fmt.Arg = anyunion { int, size, float, bool, byte, str }
+
+fun fmt.is_spec(c byte) bool {
+    return c == 'd' || c == 'u' || c == 'x' || c == 's' || c == 'b' || c == 'c' || c == 'f'
+}
+
+fun fmt.at(s str, i size) byte {
+    var c, stat = s.get(i)
+    if stat != .ok {
+        return 0
+    }
+    return c
+}
+
+fun fmt.count(spec str) (size, status) {
+    var n size = 0
+    var i size = 0
+    for i < spec.len {
+        var c = fmt.at(spec, i)
+        var next = fmt.at(spec, i + 1)
+        if c == '{' {
+            if next == '{' {
+                i += 2
+            } else if fmt.at(spec, i + 2) == '}' && fmt.is_spec(next) {
+                n += 1
+                i += 3
+            } else {
+                return 0, .fail
+            }
+        } else if c == '}' {
+            if next == '}' {
+                i += 2
+            } else {
+                return 0, .fail
+            }
+        } else {
+            i += 1
+        }
+    }
+    return n, .ok
+}
+
+fun fmt.flush(w *Writer, spec str, from size, to size) status {
+    if from == to {
+        return .ok
+    }
+    return w.write(w.ctx, str { ptr = spec.ptr + from, len = to - from })
+}
+
+fun fmt.write_uint(w *Writer, v size, base size) status {
+    if v == 0 {
+        return w.write(w.ctx, "0")
+    }
+    var buf = stack[byte](24)
+    var i size = 24
+    var n = v
+    for n > 0 {
+        i -= 1
+        var digit = n % base
+        var slot = buf.ptr + i
+        if digit < 10 {
+            slot.* = '0' + cast(digit)
+        } else {
+            slot.* = 'a' + cast(digit - 10)
+        }
+        n /= base
+    }
+    return w.write(w.ctx, str { ptr = buf.ptr + i, len = 24 - i })
+}
+
+fun fmt.write_int(w *Writer, v int) status {
+    if v < 0 {
+        var stat = w.write(w.ctx, "-")
+        if stat != .ok { return stat }
+        return fmt.write_uint(w, 0 - cast(v), 10)
+    }
+    return fmt.write_uint(w, cast(v), 10)
+}
+
+fun fmt.write_float(w *Writer, x float) status {
+    if x < 0 {
+        var stat = w.write(w.ctx, "-")
+        if stat != .ok { return stat }
+        x = 0 - x
+    }
+
+    var scaled = cast[size](x * 1000000.0 + 0.5)
+    var stat = fmt.write_uint(w, scaled / 1000000, 10)
+    if stat != .ok { return stat }
+
+    stat = w.write(w.ctx, ".")
+    if stat != .ok { return stat }
+
+    var frac = scaled % 1000000
+    var d size = 100000
+    for d > 1 && frac < d {              // pad with leading zeros
+        stat = w.write(w.ctx, "0")
+        if stat != .ok { return stat }
+        d /= 10
+    }
+    return fmt.write_uint(w, frac, 10)
+}
+
+fun fmt.write_arg(w *Writer, kind byte, a fmt.Arg) status {
+    if kind == 'd' { return fmt.write_int(w, a) }
+    if kind == 'u' { return fmt.write_uint(w, a, 10) }
+    if kind == 'x' { return fmt.write_uint(w, a, 16) }
+    if kind == 'f' { return fmt.write_float(w, a) }
+    if kind == 's' { return w.write(w.ctx, s) }
+    if kind == 'b' {
+        var flag bool = a
+        if flag != 0 {
+            return w.write(w.ctx, "true")
+        }
+        return w.write(w.ctx, "false")
+    }
+    if kind == 'c' {
+        var b byte = a
+        return w.write(w.ctx, str { ptr = &b, len = 1 })
+    }
+    return .fail
+}
+
+fun fmt.write(w *Writer, spec str, args slice[fmt.Arg]) status {
+    var arg size = 0
+    var start size = 0
+    var i size = 0
+    for i < spec.len {
+        var c = fmt.at(spec, i)
+        if c == '{' {
+            var stat = fmt.flush(w, spec, start, i)
+            if stat != .ok { return stat }
+
+            if fmt.at(spec, i + 1) == '{' {
+                stat = w.write(w.ctx, "{")
+                i += 2
+            } else {
+                var a, astat = args.get(arg)
+                if astat != .ok { return astat }
+
+                stat = fmt.write_arg(w, fmt.at(spec, i + 1), a)
+                arg += 1
+                i += 3
+            }
+
+            if stat != .ok { return stat }
+            start = i
+        } else if c == '}' {             // already validated to be "}}"
+            var stat = fmt.flush(w, spec, start, i)
+            if stat != .ok { return stat }
+
+            stat = w.write(w.ctx, "}")
+            if stat != .ok { return stat }
+
+            i += 2
+            start = i
+        } else {
+            i += 1
+        }
+    }
+    return fmt.flush(w, spec, start, spec.len)
+}
+
+fun fmt.print(spec str, args ..fmt.Arg) status {
+    var n, stat = fmt.count(spec)
+    if stat != .ok { return .fail }
+
+    if n != args.len { return .fail }
+
+    return fmt.write(&stdout, spec, args)
+}
+
+def Vec[T] = struct {
+    items    *T
+    length   size
+    capacity size
+}
+
+def Vec[T].init_capacity size = 8
+
+def Vec[T].empty = Vec[T] {
+    items  = nil
+    length = 0
+    length = 0
+}
+
+fun Vec[T].ensure_capacity(arr *Vec[T], expected size) status {
+    if arr.capacity >= expected {
+        return .ok
+    }
+
+    var new_capacity = arr.capacity
+    if new_capacity == 0 {
+        new_capacity = Vec[T].init_capacity
+    }
+    for new_capacity < expected {
+        new_capacity *= 2
+    }
+
+    var new_items, stat = c_allocator.realloc(arr.items, new_capacity)
+    if stat != .ok {
+        return .fail
+    }
+
+    arr.items = new_items
+    arr.capacity = new_capacity
+    return .ok
+}
+
+fun Vec[T].push(arr *Vec[T], thing T) status {
+    var stat = arr.ensure_capacity(arr.length + 1)
+    if stat != .ok {
+        return .fail
+    }
+    var ptr = arr.items + index
+    ptr.* = thing
+    arr.length += 1
+    return .ok
+}
+
+fun Vec[T].set(arr *Vec[T], index size, thing T) status {
+    if index >= arr.length {
+        return .fail
+    }
+    var ptr = arr.items + index
+    ptr.* = thing
+    return .ok
+}
+
+fun Vec[T].get(arr *Vec[T], index size) (T, status) {
+    if index >= arr.length {
+        return nil, .fail
+    }
+    var ptr = arr.items + index
+    return ptr.*, .ok
+}
+
+fun Vec[T].free(arr *Vec[T]) {
+    c_allocator.free(arr.items)
+    arr.* = Vec[T].empty
+}
+
+fun qsort[T](base *T, n size, cmp *fun(*T, *T) int) {
+    var p = base
+    var count = n
+
+    for count > 1 {
+        var last = count - 1
+        p + count/2, p + last = p + last, p + count/2
+        var pivot = p + last
+
+        var store size = 0
+        for var i size = 0; i < last; i++ {
+            if cmp(p + i, pivot) < 0 {
+                swap[T](p + i, p + store)
+                store += 1
+            }
+        }
+        p + store, pivot = pivot, p + store
+
+        var left = store
+        var right = count - store - 1
+
+        if left < right {
+            qsort(p, left, cmp)
+            p = p + store + 1
+            count = right
+        } else {
+            qsort(p + store + 1, right, cmp)
+            count = left
+        }
+    }
+}
+
+fun Vec[T].sort(arr *Vec[T], cmp *fun(*T, *T) int) {
+    qsort(arr.items, arr.length, cmp)
+}
+
+def Vec[T].Iter = struct {
+    arr   *Vec[T]
+    index size
+}
+
+fun Vec[T].iter(arr *Vec[T]) Vec[T].Iter {
+    return Vec[T].Iter { arr = arr, index = 0 }
+}
+
+fun Vec[T].iterate(arr *Vec[T]) (Vec[T].Iter, T, status) {
+    var iter = arr.iter()
+    var res, stat = iter.next()
+    return iter, res, stat
+
+fun Vec[T].Iter.next(it *Vec[T].Iter) (T, status) {
+    var item, status = it.arr.get(it.index)
+    if status == .ok {
+        it.index += 1
+    }
+    return item, status
+}
+
+def Expr = struct {
+    tag enum { Nil, Int, Bool }
+    as anyunion { unit, int, bool }
+}
+
+def Expr.Nil = Expr { as = unit, tag = .Nil }
+
+fun Expr.Int(n int) Expr {
+    return Expr { as = n, tag = .Int }
+}
+
+fun Expr.Bool(b bool) Expr {
+    return Expr { as = b, tag = .Bool }
+}
+
+fun run() (Vec[Expr], st status) {
+    var arr = Vec[Expr].empty
+    defer if st != .ok { arr.free() }
+
+    for var i = 0; i < 10; i++ {
+        var pushed = arr.push(.Int(i))
+        if pushed != .ok {
+            return nil, .fail
+        }
+    }
+
+    arr.set(1, .Nil)
+
+    for var it, expr, s = arr.iterate(); s == .ok; expr, s = it.next() {
+        switch expr.tag {
+            .Nil:
+                print("nil")
+            .Int:
+                print("{d}", expr)
+            .Bool:
+                print("{b}", expr)
+        }
+    }
+
+    return arr, .ok
+}
+
+fun main(argv slice[str]) (int, err int) {
+    var arr, stat = run()
+
+    var buf [&int; 10] = @stack[Expr](64)
+
+    if stat != .ok {
+        return 1
+    }
+    arr.free()
+
+    fmt.print("if {d} + {d} is {d}, then i truly {s} you\n", 1, 1, 1 + 1, "luv")
+
+    return 0
+}
+

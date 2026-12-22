@@ -1,0 +1,4 @@
+CompileFlags:
+  Add: [-xc, -std=c11, -Wall, -Wextra]
+Diagnostics:
+  UnusedIncludes: Strict
