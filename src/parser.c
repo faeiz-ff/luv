@@ -1,0 +1,181 @@
+#include "parser.h"
+#include "ast.h"
+#include "token.h"
+#include "utils/common.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+Luv_Parser luv_parser_init(Luv_Allocator al, Luv_Tokens tokens)
+{
+    return (Luv_Parser){
+        .allocator = al,
+        .tokens = tokens,
+        .index = 0,
+        .is_at_end = 0,
+    };
+}
+
+static int expression(Luv_Parser *parser, Luv_Expr *dest);
+
+static inline Luv_Expr *allocate_expr(Luv_Parser *parser)
+{
+    return luv_malloc(parser->allocator, sizeof(Luv_Expr));
+}
+
+static inline Luv_Token curr(Luv_Parser *parser)
+{
+    return parser->tokens.items[parser->index];
+}
+
+static inline void advance(Luv_Parser *parser)
+{
+    if (parser->index > parser->tokens.length - 1) {
+        parser->is_at_end = 1;
+        return;
+    } else {
+        parser->index++;
+    }
+}
+
+static inline void eat(Luv_Parser *parser, Luv_TokenType tt)
+{
+    if (curr(parser).kind != tt) {
+        LUV_TODO(handle eat not the same as kind);
+    }
+
+    advance(parser);
+}
+
+static inline int matches(Luv_Parser *parser, size_t n, ...)
+{
+    va_list args;
+    va_start(args, n);
+
+    Luv_TokenType tt = curr(parser).kind;
+    int match = 0;
+
+    for (size_t i = 0; i < n; i++) {
+        Luv_TokenType kind = (Luv_TokenType)va_arg(args, int);
+        if (tt == kind) {
+            match = 1;
+            break;
+        }
+    }
+
+    va_end(args);
+    return match;
+}
+
+static int primary(Luv_Parser *parser, Luv_Expr *dest)
+{
+    Luv_Token tok = curr(parser);
+    switch (tok.kind) {
+    case LUV_TT_int_literal: {
+        advance(parser);
+        luv_expr_set_int_literal(dest, tok);
+        break;
+    }
+    case LUV_TT_lparen: {
+        advance(parser);
+
+        Luv_Expr *inner_expr = allocate_expr(parser);
+
+        int err = expression(parser, inner_expr);
+        if (err != 0)
+            return err;
+
+        eat(parser, LUV_TT_rparen);
+
+        luv_expr_set_grouping(dest, inner_expr, tok);
+        break;
+    }
+    default:
+        printf("%s\n", Luv_TokenType_Lexeme[tok.kind]);
+        LUV_UNREACHABLE(primary);
+    }
+
+    return 0;
+}
+
+static int unary(Luv_Parser *parser, Luv_Expr *dest)
+{
+    if (matches(parser, 1, LUV_TT_minus)) {
+        Luv_Token tok = curr(parser);
+        advance(parser);
+        Luv_Expr *inner_expr = allocate_expr(parser);
+
+        int err = unary(parser, inner_expr);
+        if (err != 0)
+            return err;
+
+        luv_expr_set_unary(dest, inner_expr, tok);
+        return 0;
+    }
+    return primary(parser, dest);
+}
+
+static int factor(Luv_Parser *parser, Luv_Expr *dest)
+{
+    int err = unary(parser, dest);
+    if (err != 0)
+        return err;
+
+    while (matches(parser, 3, LUV_TT_star, LUV_TT_slash, LUV_TT_modulus)) {
+        Luv_Token op = curr(parser);
+        advance(parser);
+
+        Luv_Expr *left = allocate_expr(parser);
+        *left = *dest;
+
+        Luv_Expr *right = allocate_expr(parser);
+        int err = unary(parser, right);
+        if (err != 0)
+            return err;
+
+        luv_expr_set_binary(dest, left, right, op);
+    }
+
+    return 0;
+}
+
+static int term(Luv_Parser *parser, Luv_Expr *dest)
+{
+    int err = factor(parser, dest);
+    if (err != 0)
+        return err;
+
+    while (matches(parser, 2, LUV_TT_plus, LUV_TT_minus)) {
+        Luv_Token op = curr(parser);
+        advance(parser);
+
+        Luv_Expr *left = allocate_expr(parser);
+        *left = *dest;
+
+        Luv_Expr *right = allocate_expr(parser);
+        int err = factor(parser, right);
+        if (err != 0)
+            return err;
+
+        luv_expr_set_binary(dest, left, right, op);
+    }
+
+    return 0;
+}
+
+static int expression(Luv_Parser *parser, Luv_Expr *dest)
+{
+    return term(parser, dest);
+}
+
+Luv_Expr *luv_parser_parse(Luv_Parser *parser)
+{
+    Luv_Expr *expr = allocate_expr(parser);
+    int err = expression(parser, expr);
+    if (err != 0) {
+        LUV_TODO(parser faild);
+    }
+
+    return expr;
+}

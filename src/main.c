@@ -45,6 +45,11 @@ int main(void)
         printf("%2d:%d: %s\n", tok.x, tok.y, Luv_TokenType_Lexeme[tok.kind]);
     }
 
+    Luv_Parser parser = luv_parser_init(luv_arena_allocator(&arena), toks);
+    Luv_Expr *expr = luv_parser_parse(&parser);
+    _expr_debug(expr, 0);
+    printf("\n");
+
     luv_arena_destroy(&arena);
     return 0;
 }
