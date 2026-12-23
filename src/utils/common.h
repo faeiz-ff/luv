@@ -27,13 +27,13 @@
 #define LUV_TODO(what)                                                                             \
     do {                                                                                           \
         fprintf(stderr, "luv: [TODO] %s:%d: " #what "\n", __FILE__, __LINE__);                     \
-        exit(1);                                                                                   \
+        abort();                                                                                   \
     } while (0)
 
 #define LUV_UNREACHABLE(what)                                                                      \
     do {                                                                                           \
         fprintf(stderr, "luv: [UNREACHABLE] %s:%d: " #what "\n", __FILE__, __LINE__);              \
-        exit(1);                                                                                   \
+        abort();                                                                                   \
     } while (0)
 
 #endif // LUV_UTILS_COMMON_H
