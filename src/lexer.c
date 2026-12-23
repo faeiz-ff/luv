@@ -13,7 +13,6 @@ Luv_Lexer luv_lexer_init(Luv_Allocator al)
         .index = 0,
         .line_number = 1,
         .is_at_end = 0,
-        .has_error = 0,
         .allocator = al,
         .tokens = {0},
     };
@@ -71,7 +70,7 @@ static void skip_whitespace(Luv_Lexer *lexer)
     }
 }
 
-static Luv_Token string(Luv_Lexer *lexer)
+static int string(Luv_Lexer *lexer, Luv_Token *dest)
 {
     size_t start = lexer->index, start_x = lexer->x_offset;
 
@@ -99,17 +98,17 @@ static Luv_Token string(Luv_Lexer *lexer)
 
     Luv_StringView lexeme_sv = luv_sv_slice(&lexer->code, start, lexer->index);
 
-    Luv_Token tok = {
+    *dest = (Luv_Token){
         .lexeme = lexeme_sv,
         .kind = LUV_TT_string_literal,
         .x = start_x,
         .y = lexer->line_number,
     };
 
-    return tok;
+    return 0;
 }
 
-static Luv_Token number(Luv_Lexer *lexer)
+static int number(Luv_Lexer *lexer, Luv_Token *dest)
 {
     size_t start = lexer->index, start_x = lexer->x_offset;
 
@@ -130,17 +129,17 @@ static Luv_Token number(Luv_Lexer *lexer)
 
     Luv_StringView lexeme_sv = luv_sv_slice(&lexer->code, start, lexer->index);
 
-    Luv_Token tok = {
+    *dest = (Luv_Token){
         .lexeme = lexeme_sv,
         .kind = kind,
         .x = start_x,
         .y = lexer->line_number,
     };
 
-    return tok;
+    return 0;
 }
 
-static Luv_Token identifier(Luv_Lexer *lexer)
+static int identifier(Luv_Lexer *lexer, Luv_Token *dest)
 {
     size_t start = lexer->index, start_x = lexer->x_offset;
 
@@ -152,17 +151,17 @@ static Luv_Token identifier(Luv_Lexer *lexer)
 
     Luv_TokenType kind = luv_tok_key_or_id_from(lexeme_sv);
 
-    Luv_Token tok = {
+    *dest = (Luv_Token){
         .lexeme = lexeme_sv,
         .kind = kind,
         .x = start_x,
         .y = lexer->line_number,
     };
 
-    return tok;
+    return 0;
 }
 
-static Luv_Token get_primitive_token(Luv_Lexer *lexer)
+static int symbol(Luv_Lexer *lexer, Luv_Token *dest)
 {
     Luv_TokenType kind = LUV_TT_unknown;
 
@@ -175,14 +174,12 @@ static Luv_Token get_primitive_token(Luv_Lexer *lexer)
     case '\0':
         kind = LUV_TT_eof;
         break;
-
     case '+':
         kind = LUV_TT_plus;
         break;
     case '-':
         kind = LUV_TT_minus;
         break;
-
     case '*':
         kind = LUV_TT_star;
         break;
@@ -213,7 +210,6 @@ static Luv_Token get_primitive_token(Luv_Lexer *lexer)
     case ']':
         kind = LUV_TT_rsquare;
         break;
-
     case '.':
         kind = LUV_TT_dot;
         break;
@@ -313,7 +309,7 @@ static Luv_Token get_primitive_token(Luv_Lexer *lexer)
 
     Luv_StringView lexeme_sv = luv_sv_slice(&lexer->code, start, lexer->index);
 
-    Luv_Token tok = {
+    *dest = (Luv_Token){
         .lexeme = lexeme_sv,
         .kind = kind,
         .x = start_x,
@@ -325,7 +321,7 @@ static Luv_Token get_primitive_token(Luv_Lexer *lexer)
         lexer->x_offset = 0;
     }
 
-    return tok;
+    return 0;
 }
 
 int luv_lexer_lex(Luv_Lexer *lexer, const char *str)
@@ -340,13 +336,26 @@ int luv_lexer_lex(Luv_Lexer *lexer, const char *str)
         char ch = curr(lexer);
 
         if (is_ascii_letters(ch)) {
-            tok = identifier(lexer);
+            int err = identifier(lexer, &tok);
+            if (err != 0) {
+                LUV_TODO(identifier);
+            }
         } else if (is_ascii_numeric(ch)) {
-            tok = number(lexer);
+            int err = number(lexer, &tok);
+            if (err != 0) {
+                LUV_TODO(number);
+            }
         } else if (ch == '\"') {
-            tok = string(lexer);
+            int err = string(lexer, &tok);
+            if (err != 0) {
+                LUV_TODO(string);
+            }
         } else {
-            tok = get_primitive_token(lexer);
+            int err = symbol(lexer, &tok);
+            if (err != 0) {
+                LUV_TODO(symbol);
+            }
+
         }
 
         LUV_DA_APPEND_AL(&lexer->tokens, tok, lexer->allocator);

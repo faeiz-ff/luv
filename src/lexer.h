@@ -14,7 +14,6 @@ typedef struct {
     size_t index;
     int x_offset;
     int line_number;
-    int has_error;
     int is_at_end;
 } Luv_Lexer;
 
