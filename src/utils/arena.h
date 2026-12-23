@@ -51,7 +51,7 @@ Luv_Allocator luv_arena_allocator(Luv_Arena *a);
 
 #endif
 
-// #ifdef LUV_ARENA_IMPLEMENTATION
+#ifdef LUV_ARENA_IMPLEMENTATION
 
 static Luv_ArenaBlock *luv_block_new(size_t data_size)
 {
@@ -229,5 +229,5 @@ Luv_Allocator luv_arena_allocator(Luv_Arena *a)
     return al;
 }
 
-// #undef LUV_ARENA_IMPLEMENTATION
-// #endif
+#undef LUV_ARENA_IMPLEMENTATION
+#endif
