@@ -1,16 +1,17 @@
 #include "parser.h"
 #include "ast.h"
 #include "token.h"
+#include "utils/arena.h"
 #include "utils/common.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-Luv_Parser luv_parser_init(Luv_Allocator al, Luv_Tokens tokens)
+Luv_Parser luv_parser_init(Luv_Arena *arena, Luv_Tokens tokens)
 {
     return (Luv_Parser){
-        .allocator = al,
+        .arena = arena,
         .tokens = tokens,
         .index = 0,
         .is_at_end = 0,
@@ -21,7 +22,7 @@ static int expression(Luv_Parser *parser, Luv_Expr *dest);
 
 static inline Luv_Expr *allocate_expr(Luv_Parser *parser)
 {
-    return luv_malloc(parser->allocator, sizeof(Luv_Expr));
+    return luv_arena_malloc(parser->arena, sizeof(Luv_Expr));
 }
 
 static inline Luv_Token curr(Luv_Parser *parser)
@@ -92,8 +93,9 @@ static int primary(Luv_Parser *parser, Luv_Expr *dest)
         break;
     }
     default:
-        printf("%s\n", Luv_TokenType_Lexeme[tok.kind]);
-        LUV_UNREACHABLE(primary);
+        fprintf(stderr, "unknown primary: %s\n", Luv_TokenType_Lexeme[tok.kind]);
+        // LUV_UNREACHABLE(primary);
+        return 1;
     }
 
     return 0;
@@ -173,9 +175,8 @@ Luv_Expr *luv_parser_parse(Luv_Parser *parser)
 {
     Luv_Expr *expr = allocate_expr(parser);
     int err = expression(parser, expr);
-    if (err != 0) {
-        LUV_TODO(parser faild);
-    }
+    if (err != 0)
+        return NULL;
 
     return expr;
 }
