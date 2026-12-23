@@ -39,6 +39,21 @@ Luv_TokenType luv_tok_key_or_id_from(Luv_StringView sv)
             ASSIGN_IF_EQUAL(var);
             break;
         }
+        break;
+    case 4:
+        switch (*sv.items) {
+        case 't':
+            ASSIGN_IF_EQUAL(true);
+            break;
+        }
+        break;
+    case 5:
+        switch (*sv.items) {
+        case 'f':
+            ASSIGN_IF_EQUAL(false);
+            break;
+        }
+        break;
     }
 
     return type;
@@ -88,5 +103,7 @@ const char *Luv_TokenType_Lexeme[] = {
     [LUV_TT_nil] = "nil",
     [LUV_TT_str] = "str",
     [LUV_TT_var] = "var",
+    [LUV_TT_true] = "true",
+    [LUV_TT_false] = "false",
     [LUV_TT_eof] = "eof",
 };

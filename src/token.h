@@ -47,6 +47,8 @@ typedef enum {
     LUV_TT_nil,
     LUV_TT_str,
     LUV_TT_var,
+    LUV_TT_true,
+    LUV_TT_false,
     LUV_TT_eof,
 } Luv_TokenType;
 
