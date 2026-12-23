@@ -26,6 +26,12 @@ void _expr_debug(Luv_Expr *expr, size_t n)
         break;
     }
 
+    case LUV_EXPR_bool_literal: {
+        Luv_Token tok = expr->as.bool_literal;
+        NUDGE(printf("bool_literal: %.*s\n", (int)tok.lexeme.length, tok.lexeme.items));
+        break;
+    }
+
     case LUV_EXPR_binary: {
         NUDGE(printf("binary:\n"));
         NUDGE_TWO(printf("op: %s\n", Luv_TokenType_Lexeme[expr->as.binary.op.kind]));

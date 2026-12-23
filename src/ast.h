@@ -5,16 +5,20 @@
 #include <stdint.h>
 #include "token.h"
 
-typedef struct Luv_Expr {
-    enum {
-        LUV_EXPR_int_literal,
-        LUV_EXPR_binary,
-        LUV_EXPR_unary,
-        LUV_EXPR_grouping,
-    } tag;
+typedef enum {
+    LUV_EXPR_int_literal,
+    LUV_EXPR_bool_literal,
+    LUV_EXPR_binary,
+    LUV_EXPR_unary,
+    LUV_EXPR_grouping,
+} Luv_ExprKind;
 
+typedef struct Luv_Expr {
+    Luv_ExprKind tag;
     union {
         Luv_Token int_literal;
+
+        Luv_Token bool_literal;
 
         struct {
             struct Luv_Expr *left;
@@ -40,6 +44,12 @@ void _expr_debug(Luv_Expr *expr, size_t n);
 static inline void luv_expr_set_int_literal(Luv_Expr *dest, Luv_Token tok)
 {
     dest->tag = LUV_EXPR_int_literal;
+    dest->as.int_literal = tok;
+}
+
+static inline void luv_expr_set_bool_literal(Luv_Expr *dest, Luv_Token tok)
+{
+    dest->tag = LUV_EXPR_bool_literal;
     dest->as.int_literal = tok;
 }
 
