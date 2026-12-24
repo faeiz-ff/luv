@@ -41,9 +41,9 @@
             da_new_capacity *= 2;                                                                  \
         }                                                                                          \
                                                                                                    \
-        void *da_new_items = luv_realloc((al), (da)->items, (da)->capacity,                        \
+        void *da_new_items = luv_realloc((al), (da)->items, (da)->capacity * sizeof(*(da)->items), \
                                          da_new_capacity * sizeof(*(da)->items));                  \
-        LUV_PANIC_ON_NULL(da_new_items);                                                               \
+        LUV_PANIC_ON_NULL(da_new_items);                                                           \
                                                                                                    \
         (da)->items = da_new_items;                                                                \
         (da)->capacity = da_new_capacity;                                                          \
