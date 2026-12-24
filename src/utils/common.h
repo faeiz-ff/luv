@@ -16,6 +16,10 @@
 #define LUV_REALLOC realloc
 #endif
 
+#ifndef LUV_CALLOC
+#define LUV_CALLOC calloc
+#endif
+
 #define LUV_PANIC_ON_NULL(what)                                                                    \
     do {                                                                                           \
         if (!what) {                                                                               \
