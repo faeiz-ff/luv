@@ -109,7 +109,7 @@ static int primary(Luv_Parser *parser, Luv_Expr *dest)
 
 static int unary(Luv_Parser *parser, Luv_Expr *dest)
 {
-    if (matches(parser, 1, LUV_TT_minus)) {
+    if (matches(parser, 2, LUV_TT_minus, LUV_TT_not)) {
         Luv_Token tok = curr(parser);
         advance(parser);
         Luv_Expr *inner_expr = allocate_expr(parser);
