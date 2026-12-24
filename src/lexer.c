@@ -12,7 +12,7 @@ Luv_Lexer luv_lexer_init(Luv_Allocator al)
         .code = (Luv_StringView){0},
         .index = 0,
         .line_number = 1,
-        .is_at_end = 0,
+        .is_at_end = false,
         .allocator = al,
         .tokens = {0},
     };
@@ -41,7 +41,7 @@ static int is_ascii_alphanumeric(char ch)
 static void advance_curr(Luv_Lexer *lexer)
 {
     if (lexer->index > lexer->code.length - 1) {
-        lexer->is_at_end = 1;
+        lexer->is_at_end = true;
         return;
     } else {
         lexer->index++;
@@ -355,7 +355,6 @@ int luv_lexer_lex(Luv_Lexer *lexer, const char *str)
             if (err != 0) {
                 LUV_TODO(symbol);
             }
-
         }
 
         LUV_DA_APPEND_AL(&lexer->tokens, tok, lexer->allocator);

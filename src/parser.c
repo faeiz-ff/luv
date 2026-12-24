@@ -14,7 +14,7 @@ Luv_Parser luv_parser_init(Luv_Arena *arena, Luv_Tokens tokens)
         .arena = arena,
         .tokens = tokens,
         .index = 0,
-        .is_at_end = 0,
+        .is_at_end = false,
     };
 }
 
@@ -33,7 +33,7 @@ static inline Luv_Token curr(Luv_Parser *parser)
 static inline void advance(Luv_Parser *parser)
 {
     if (parser->index > parser->tokens.length - 1) {
-        parser->is_at_end = 1;
+        parser->is_at_end = true;
         return;
     } else {
         parser->index++;
@@ -42,6 +42,10 @@ static inline void advance(Luv_Parser *parser)
 
 static inline void eat(Luv_Parser *parser, Luv_TokenType tt)
 {
+    if (parser->is_at_end) {
+        LUV_TODO(handle eat at end);
+    }
+
     if (curr(parser).kind != tt) {
         LUV_TODO(handle eat not the same as kind);
     }
@@ -53,6 +57,10 @@ static inline int matches(Luv_Parser *parser, size_t n, ...)
 {
     va_list args;
     va_start(args, n);
+
+    if (parser->is_at_end) {
+        LUV_TODO(handle matches at end);
+    }
 
     Luv_TokenType tt = curr(parser).kind;
     int match = 0;

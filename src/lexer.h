@@ -4,6 +4,7 @@
 #include "token.h"
 #include "utils/da.h"
 #include <stddef.h>
+#include <stdbool.h>
 
 typedef Luv_DynamicArray(Luv_Token) Luv_Tokens;
 
@@ -14,7 +15,7 @@ typedef struct {
     size_t index;
     int x_offset;
     int line_number;
-    int is_at_end;
+    bool is_at_end;
 } Luv_Lexer;
 
 Luv_Lexer luv_lexer_init(Luv_Allocator al);
