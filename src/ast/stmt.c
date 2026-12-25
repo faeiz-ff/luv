@@ -1,6 +1,7 @@
 #include "stmt.h"
 #include "../token.h"
 #include "expr.h"
+#include "type.h"
 #include <stdio.h>
 
 // idk how temporary this is, but its nice
@@ -26,7 +27,7 @@ void _ast_stmt_debug(Luv_AstStmt *stmt, size_t n)
         NUDGE_TWO(printf("id: %.*s\n", (int)stmt->as.var_decl.identifier.lexeme.length,
                          stmt->as.var_decl.identifier.lexeme.items));
         if (stmt->as.var_decl.is_typed)
-            NUDGE_TWO(printf("type: %s\n", Luv_TokenType_Lexeme[stmt->as.var_decl.type.kind]));
+            NUDGE(_ast_type_debug(stmt->as.var_decl.type, n + 1));
         if (stmt->as.var_decl.is_assigned) {
             NUDGE_TWO(printf("expr: \n"));
             NUDGE_TWO(_ast_expr_debug(stmt->as.var_decl.expr, n + 1));

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include "../token.h"
 #include "expr.h"
+#include "type.h"
 
 typedef enum {
     LUV_AST_STMT_var_decl,
@@ -15,7 +16,7 @@ typedef struct Luv_AstStmt {
     union {
         struct {
             Luv_Token identifier;
-            Luv_Token type; // TODO: needs a type expression
+            Luv_AstType *type;
             Luv_AstExpr *expr;
             bool is_typed, is_assigned;
         } var_decl;
@@ -23,10 +24,10 @@ typedef struct Luv_AstStmt {
     } as;
 } Luv_AstStmt;
 
-void _stmt_debug(Luv_AstStmt *stmt, size_t n);
+void _ast_stmt_debug(Luv_AstStmt *stmt, size_t n);
 
 static inline void luv_ast_stmt_set_var_decl(Luv_AstStmt *dest, Luv_Token identifier,
-                                             Luv_Token type, Luv_AstExpr *expr, bool is_typed,
+                                             Luv_AstType *type, Luv_AstExpr *expr, bool is_typed,
                                              bool is_assigned)
 {
     dest->tag = LUV_AST_STMT_var_decl;
