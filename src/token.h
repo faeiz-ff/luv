@@ -42,6 +42,7 @@ typedef enum {
     LUV_TT_for,
     LUV_TT_fun,
     LUV_TT_int,
+    LUV_TT_bool,
     LUV_TT_not,
     LUV_TT_or,
     LUV_TT_nil,

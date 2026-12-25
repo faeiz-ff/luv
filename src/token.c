@@ -42,6 +42,9 @@ Luv_TokenType luv_tok_key_or_id_from(Luv_StringView sv)
         break;
     case 4:
         switch (*sv.items) {
+        case 'b':
+            ASSIGN_IF_EQUAL(bool);
+            break;
         case 't':
             ASSIGN_IF_EQUAL(true);
             break;
@@ -98,6 +101,7 @@ const char *Luv_TokenType_Lexeme[] = {
     [LUV_TT_for] = "for",
     [LUV_TT_fun] = "fun",
     [LUV_TT_int] = "int",
+    [LUV_TT_bool] = "bool",
     [LUV_TT_not] = "not",
     [LUV_TT_or] = "or",
     [LUV_TT_nil] = "nil",
