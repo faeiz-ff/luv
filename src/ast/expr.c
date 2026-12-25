@@ -17,39 +17,39 @@
         what;                                                                                      \
     } while (0)
 
-void _expr_debug(Luv_Expr *expr, size_t n)
+void _ast_expr_debug(Luv_AstExpr *expr, size_t n)
 {
     switch (expr->tag) {
-    case LUV_EXPR_int_literal: {
+    case LUV_AST_EXPR_int_literal: {
         Luv_Token tok = expr->as.int_literal;
         NUDGE(printf("int_literal: %.*s\n", (int)tok.lexeme.length, tok.lexeme.items));
         break;
     }
 
-    case LUV_EXPR_bool_literal: {
+    case LUV_AST_EXPR_bool_literal: {
         Luv_Token tok = expr->as.bool_literal;
         NUDGE(printf("bool_literal: %.*s\n", (int)tok.lexeme.length, tok.lexeme.items));
         break;
     }
 
-    case LUV_EXPR_binary: {
+    case LUV_AST_EXPR_binary: {
         NUDGE(printf("binary:\n"));
         NUDGE_TWO(printf("op: %s\n", Luv_TokenType_Lexeme[expr->as.binary.op.kind]));
-        NUDGE(_expr_debug(expr->as.binary.left, n + 1));
-        NUDGE(_expr_debug(expr->as.binary.right, n + 1));
+        NUDGE(_ast_expr_debug(expr->as.binary.left, n + 1));
+        NUDGE(_ast_expr_debug(expr->as.binary.right, n + 1));
         break;
     }
 
-    case LUV_EXPR_unary: {
+    case LUV_AST_EXPR_unary: {
         NUDGE(printf("unary:\n"));
         NUDGE_TWO(printf("op: %s\n", Luv_TokenType_Lexeme[expr->as.unary.op.kind]));
-        NUDGE(_expr_debug(expr->as.unary.expr, n + 1));
+        NUDGE(_ast_expr_debug(expr->as.unary.expr, n + 1));
         break;
     }
 
-    case LUV_EXPR_grouping: {
+    case LUV_AST_EXPR_grouping: {
         NUDGE(printf("grouping: \n"));
-        NUDGE(_expr_debug(expr->as.grouping.expr, n + 1));
+        NUDGE(_ast_expr_debug(expr->as.grouping.expr, n + 1));
         break;
     }
 

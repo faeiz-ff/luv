@@ -18,10 +18,10 @@
         what;                                                                                      \
     } while (0)
 
-void _stmt_debug(Luv_AstStmt *stmt, size_t n)
+void _ast_stmt_debug(Luv_AstStmt *stmt, size_t n)
 {
     switch (stmt->tag) {
-    case LUV_STMT_var_decl: {
+    case LUV_AST_STMT_var_decl: {
         NUDGE(printf("var_decl: \n"));
         NUDGE_TWO(printf("id: %.*s\n", (int)stmt->as.var_decl.identifier.lexeme.length,
                          stmt->as.var_decl.identifier.lexeme.items));
@@ -33,7 +33,7 @@ void _stmt_debug(Luv_AstStmt *stmt, size_t n)
         }
         break;
     }
-    case LUV_STMT_expr: {
+    case LUV_AST_STMT_expr: {
         NUDGE(printf("stmt_expr: \n"));
         NUDGE_TWO(_ast_expr_debug(stmt->as.expr, n + 1));
         break;

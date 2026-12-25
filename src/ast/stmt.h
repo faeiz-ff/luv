@@ -6,8 +6,8 @@
 #include "expr.h"
 
 typedef enum {
-    LUV_STMT_var_decl,
-    LUV_STMT_expr,
+    LUV_AST_STMT_var_decl,
+    LUV_AST_STMT_expr,
 } Luv_AstStmtKind;
 
 typedef struct Luv_AstStmt {
@@ -29,7 +29,7 @@ static inline void luv_ast_stmt_set_var_decl(Luv_AstStmt *dest, Luv_Token identi
                                              Luv_Token type, Luv_AstExpr *expr, bool is_typed,
                                              bool is_assigned)
 {
-    dest->tag = LUV_STMT_var_decl;
+    dest->tag = LUV_AST_STMT_var_decl;
     dest->as.var_decl.identifier = identifier;
     dest->as.var_decl.type = type;
     dest->as.var_decl.expr = expr;
@@ -39,7 +39,7 @@ static inline void luv_ast_stmt_set_var_decl(Luv_AstStmt *dest, Luv_Token identi
 
 static inline void luv_ast_stmt_set_expr(Luv_AstStmt *dest, Luv_AstExpr *expr)
 {
-    dest->tag = LUV_STMT_expr;
+    dest->tag = LUV_AST_STMT_expr;
     dest->as.expr = expr;
 }
 
