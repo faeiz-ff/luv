@@ -50,18 +50,19 @@ void _luv_hash_map_resize_rehash(struct Luv_HashMapInternal *hm_in, void **keys,
 
 #define LUV_HM_INIT_WITH_CAPACITY(hm, hasher_fn, key_is_equal_fn, cap)                             \
     do {                                                                                           \
-        _luv_hash_map_init(&(hm)->internal, (cap), sizeof(*(hm)->keys), sizeof(*(hm)->values),     \
-                           (hasher_fn), (key_is_equal_fn));                                        \
-        void *values = LUV_MALLOC(LUV_HASH_MAP_INITIAL_CAPACITY * sizeof(*(hm)->values));          \
+        size_t _luv_hm_capa = (cap);                                                               \
+        _luv_hash_map_init(&(hm)->internal, _luv_hm_capa, sizeof(*(hm)->keys),                     \
+                           sizeof(*(hm)->values), (hasher_fn), (key_is_equal_fn));                 \
+        void *values = LUV_MALLOC(_luv_hm_capa * sizeof(*(hm)->values));                           \
         LUV_PANIC_ON_NULL(values);                                                                 \
         (hm)->values = values;                                                                     \
-        void *keys = LUV_MALLOC(LUV_HASH_MAP_INITIAL_CAPACITY * sizeof(*(hm)->keys));              \
+        void *keys = LUV_MALLOC(_luv_hm_capa * sizeof(*(hm)->keys));                               \
         LUV_PANIC_ON_NULL(keys);                                                                   \
         (hm)->keys = keys;                                                                         \
     } while (0)
 
 #define LUV_HM_INIT(hm, hasher_fn, key_is_equal_fn)                                                \
-    LUV_HM_INIT_WITH_CAPACITY(hm, hasher_fn, key_is_equal_fn, INIT_CAPACITY)
+    LUV_HM_INIT_WITH_CAPACITY(hm, hasher_fn, key_is_equal_fn, LUV_HASH_MAP_INITIAL_CAPACITY)
 
 #define LUV_HM_FREE(hm)                                                                            \
     do {                                                                                           \
