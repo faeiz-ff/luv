@@ -13,45 +13,50 @@ Luv_Lexer luv_lexer_init(Luv_Allocator al)
         .index = 0,
         .line_number = 1,
         .is_at_end = false,
+        .will_insert_newline = false,
         .allocator = al,
         .tokens = {0},
     };
 }
 
-static int is_ascii_whitespace(char ch)
+static bool is_ascii_whitespace(char ch)
 {
     return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\v' || ch == '\f';
 }
 
-static int is_ascii_numeric(char ch)
+static bool is_ascii_numeric(char ch)
 {
     return ch >= '0' && ch <= '9';
 }
 
-static int is_ascii_letters(char ch)
+static bool is_ascii_letters(char ch)
 {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
 }
 
-static int is_ascii_alphanumeric(char ch)
+static bool is_ascii_alphanumeric(char ch)
 {
     return is_ascii_numeric(ch) || is_ascii_letters(ch) || ch == '_';
-}
-
-static void advance_curr(Luv_Lexer *lexer)
-{
-    if (lexer->index > lexer->code.length - 1) {
-        lexer->is_at_end = true;
-        return;
-    } else {
-        lexer->index++;
-        lexer->x_offset++;
-    }
 }
 
 static inline char curr(Luv_Lexer *lexer)
 {
     return lexer->code.items[lexer->index];
+}
+
+static void advance_curr(Luv_Lexer *lexer)
+{
+    if (lexer->index >= lexer->code.length - 1) {
+        lexer->is_at_end = true;
+        return;
+    } else {
+        if (curr(lexer) == '\n') {
+            lexer->line_number += 1;
+            lexer->x_offset = 0;
+        }
+        lexer->index++;
+        lexer->x_offset++;
+    }
 }
 
 static char peek_next(Luv_Lexer *lexer)
@@ -68,6 +73,22 @@ static void skip_whitespace(Luv_Lexer *lexer)
     while (!lexer->is_at_end && is_ascii_whitespace(curr(lexer))) {
         advance_curr(lexer);
     }
+}
+
+static void skip_comments(Luv_Lexer *lexer)
+{
+    if (!lexer->is_at_end && curr(lexer) == '/' && peek_next(lexer) == '/') {
+        advance_curr(lexer);
+        advance_curr(lexer);
+    } else {
+        return;
+    }
+
+    while (!lexer->is_at_end && curr(lexer) != '\n') {
+        advance_curr(lexer);
+    }
+
+    skip_whitespace(lexer);
 }
 
 static int string(Luv_Lexer *lexer, Luv_Token *dest)
@@ -90,7 +111,7 @@ static int string(Luv_Lexer *lexer, Luv_Token *dest)
         }
     }
 
-    if (curr(lexer) == '\0') {
+    if (lexer->is_at_end) {
         LUV_TODO(handle string unclosed error);
     }
 
@@ -165,15 +186,14 @@ static int symbol(Luv_Lexer *lexer, Luv_Token *dest)
 {
     Luv_TokenType kind = LUV_TT_unknown;
 
-    size_t start = lexer->index, start_x = lexer->x_offset;
+    size_t start = lexer->index, start_x = lexer->x_offset, start_y = lexer->line_number;
     size_t count = 1;
 
     char peek = '\0';
 
     switch (curr(lexer)) {
     case '\0':
-        kind = LUV_TT_eof;
-        break;
+        LUV_TODO(null terminated string);
     case '+':
         kind = LUV_TT_plus;
         break;
@@ -313,51 +333,116 @@ static int symbol(Luv_Lexer *lexer, Luv_Token *dest)
         .lexeme = lexeme_sv,
         .kind = kind,
         .x = start_x,
-        .y = lexer->line_number,
+        .y = start_y,
     };
 
-    if (kind == LUV_TT_newline) {
-        lexer->line_number += 1;
-        lexer->x_offset = 0;
+    return 0;
+}
+
+static bool can_insert_newline(Luv_TokenType tt)
+{
+    switch (tt) {
+    case LUV_TT_identifier:
+    case LUV_TT_int_literal:
+    case LUV_TT_float_literal:
+    case LUV_TT_true:
+    case LUV_TT_false:
+    case LUV_TT_nil:
+    case LUV_TT_int:
+    case LUV_TT_str:
+    case LUV_TT_rparen:
+    case LUV_TT_rbrace:
+    case LUV_TT_rsquare:
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+static inline void write_eof(Luv_Lexer *lexer, Luv_Token *tok)
+{
+    tok->kind = LUV_TT_eof;
+    tok->lexeme = (Luv_StringView){
+        .items = &lexer->code.items[lexer->code.length - 1],
+        .length = 0,
+    };
+    tok->x = lexer->x_offset;
+    tok->y = lexer->line_number;
+}
+
+int luv_lexer_lex(Luv_Lexer *lexer, Luv_Token *tok)
+{
+    skip_whitespace(lexer);
+    skip_comments(lexer);
+
+    if (lexer->is_at_end) {
+        write_eof(lexer, tok);
+        return 0;
+    }
+
+    char ch = curr(lexer);
+
+    while (ch == '\n' && !lexer->will_insert_newline) {
+        advance_curr(lexer);
+        skip_whitespace(lexer);
+        skip_comments(lexer);
+
+        if (lexer->is_at_end)
+            break;
+
+        ch = curr(lexer);
+    }
+
+    if (lexer->is_at_end) {
+        write_eof(lexer, tok);
+        return 0;
+    }
+
+    if (is_ascii_letters(ch)) {
+        int err = identifier(lexer, tok);
+        if (err != 0) {
+            LUV_TODO(identifier);
+        }
+    } else if (is_ascii_numeric(ch)) {
+        int err = number(lexer, tok);
+        if (err != 0) {
+            LUV_TODO(number);
+        }
+    } else if (ch == '\"') {
+        int err = string(lexer, tok);
+        if (err != 0) {
+            LUV_TODO(string);
+        }
+    } else {
+        int err = symbol(lexer, tok);
+        if (err != 0) {
+            LUV_TODO(symbol);
+        }
     }
 
     return 0;
 }
 
-int luv_lexer_lex(Luv_Lexer *lexer, const char *str)
+int luv_lexer_lex_all(Luv_Lexer *lexer, Luv_StringView sv)
 {
-    lexer->code = luv_sv_from_cstr(str);
+    lexer->code = sv;
 
-    while (!lexer->is_at_end) {
-        // TODO: Comments
-        skip_whitespace(lexer);
+    Luv_Token tok;
+    int err = luv_lexer_lex(lexer, &tok);
+    if (err != 0)
+        LUV_TODO(lex);
 
-        Luv_Token tok;
-        char ch = curr(lexer);
-
-        if (is_ascii_letters(ch)) {
-            int err = identifier(lexer, &tok);
-            if (err != 0) {
-                LUV_TODO(identifier);
-            }
-        } else if (is_ascii_numeric(ch)) {
-            int err = number(lexer, &tok);
-            if (err != 0) {
-                LUV_TODO(number);
-            }
-        } else if (ch == '\"') {
-            int err = string(lexer, &tok);
-            if (err != 0) {
-                LUV_TODO(string);
-            }
-        } else {
-            int err = symbol(lexer, &tok);
-            if (err != 0) {
-                LUV_TODO(symbol);
-            }
-        }
-
+    while (tok.kind != LUV_TT_eof) {
         LUV_DA_APPEND_AL(&lexer->tokens, tok, lexer->allocator);
+
+        int err = luv_lexer_lex(lexer, &tok);
+        if (err != 0)
+            LUV_TODO(lex);
+
+        lexer->will_insert_newline = can_insert_newline(tok.kind);
     }
+
+    LUV_DA_APPEND_AL(&lexer->tokens, tok, lexer->allocator);
     return 0;
 }
