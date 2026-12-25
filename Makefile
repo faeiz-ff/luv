@@ -1,4 +1,4 @@
-CC      := zig cc
+CC      := clang
 CFLAGS  := -std=c11 -Wall -Wextra -Wpedantic -Werror -g -fsanitize=address,undefined
 BUILD   := .build
 
