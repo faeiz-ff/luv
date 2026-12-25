@@ -1,6 +1,7 @@
 #include "parser.h"
 #include "ast/expr.h"
 #include "ast/stmt.h"
+#include "ast/type.h"
 #include "token.h"
 #include "utils/arena.h"
 #include "utils/common.h"
@@ -30,6 +31,11 @@ static inline Luv_AstExpr *allocate_expr(Luv_Parser *parser)
 static inline Luv_AstStmt *allocate_stmt(Luv_Parser *parser)
 {
     return luv_arena_malloc(parser->arena, sizeof(Luv_AstStmt));
+}
+
+static inline Luv_AstType *allocate_type(Luv_Parser *parser)
+{
+    return luv_arena_malloc(parser->arena, sizeof(Luv_AstType));
 }
 
 static inline Luv_Token curr(Luv_Parser *parser)
@@ -305,6 +311,28 @@ static int expression(Luv_Parser *parser, Luv_AstExpr *dest)
     return or(parser, dest);
 }
 
+static int type_expression(Luv_Parser *parser, Luv_AstType *dest)
+{
+    Luv_Token tok = curr(parser);
+    switch (tok.kind) {
+    case LUV_TT_bool:
+    case LUV_TT_int: {
+        Luv_Token tok = curr(parser);
+        advance(parser);
+        luv_ast_type_set_literal(dest, tok);
+        break;
+    }
+
+    default: {
+        fprintf(stderr, "unknown primary: %s\n", Luv_TokenType_Lexeme[tok.kind]);
+        LUV_TODO(type_expression_unknown);
+        // return 1;
+    }
+    }
+
+    return 0;
+}
+
 static int var_decl(Luv_Parser *parser, Luv_AstStmt *dest)
 {
     eat(parser, LUV_TT_var);
@@ -314,12 +342,10 @@ static int var_decl(Luv_Parser *parser, Luv_AstStmt *dest)
     Luv_Token identifier = curr(parser);
     advance(parser);
 
-    Luv_Token type = {0};
+    Luv_AstType *type = allocate_type(parser);
     bool is_typed = false;
     if (!matches(parser, 1, LUV_TT_equal)) {
-        // TODO: needs actual type expression
-        type = curr(parser);
-        advance(parser);
+        type_expression(parser, type);
         is_typed = true;
     }
 
