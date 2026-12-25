@@ -1,9 +1,11 @@
 #include "parser.h"
 #include "ast/expr.h"
+#include "ast/stmt.h"
 #include "token.h"
 #include "utils/arena.h"
 #include "utils/common.h"
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,11 +20,16 @@ Luv_Parser luv_parser_init(Luv_Arena *arena, Luv_Tokens tokens)
     };
 }
 
-static int expression(Luv_Parser *parser, Luv_Expr *dest);
+static int expression(Luv_Parser *parser, Luv_AstExpr *dest);
 
-static inline Luv_Expr *allocate_expr(Luv_Parser *parser)
+static inline Luv_AstExpr *allocate_expr(Luv_Parser *parser)
 {
-    return luv_arena_malloc(parser->arena, sizeof(Luv_Expr));
+    return luv_arena_malloc(parser->arena, sizeof(Luv_AstExpr));
+}
+
+static inline Luv_AstStmt *allocate_stmt(Luv_Parser *parser)
+{
+    return luv_arena_malloc(parser->arena, sizeof(Luv_AstStmt));
 }
 
 static inline Luv_Token curr(Luv_Parser *parser)
@@ -77,25 +84,25 @@ static inline int matches(Luv_Parser *parser, size_t n, ...)
     return match;
 }
 
-static int primary(Luv_Parser *parser, Luv_Expr *dest)
+static int primary(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     Luv_Token tok = curr(parser);
     switch (tok.kind) {
     case LUV_TT_int_literal: {
         advance(parser);
-        luv_expr_set_int_literal(dest, tok);
+        luv_ast_expr_set_int_literal(dest, tok);
         break;
     }
     case LUV_TT_true:
     case LUV_TT_false: {
         advance(parser);
-        luv_expr_set_bool_literal(dest, tok);
+        luv_ast_expr_set_bool_literal(dest, tok);
         break;
     }
     case LUV_TT_lparen: {
         advance(parser);
 
-        Luv_Expr *inner_expr = allocate_expr(parser);
+        Luv_AstExpr *inner_expr = allocate_expr(parser);
 
         int err = expression(parser, inner_expr);
         if (err != 0)
@@ -103,36 +110,36 @@ static int primary(Luv_Parser *parser, Luv_Expr *dest)
 
         eat(parser, LUV_TT_rparen);
 
-        luv_expr_set_grouping(dest, inner_expr, tok);
+        luv_ast_expr_set_grouping(dest, inner_expr, tok);
         break;
     }
     default:
         fprintf(stderr, "unknown primary: %s\n", Luv_TokenType_Lexeme[tok.kind]);
-        // LUV_UNREACHABLE(primary);
-        return 1;
+        LUV_TODO(primary_unknown);
+        // return 1;
     }
 
     return 0;
 }
 
-static int unary(Luv_Parser *parser, Luv_Expr *dest)
+static int unary(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     if (matches(parser, 2, LUV_TT_minus, LUV_TT_not)) {
         Luv_Token tok = curr(parser);
         advance(parser);
-        Luv_Expr *inner_expr = allocate_expr(parser);
+        Luv_AstExpr *inner_expr = allocate_expr(parser);
 
         int err = unary(parser, inner_expr);
         if (err != 0)
             return err;
 
-        luv_expr_set_unary(dest, inner_expr, tok);
+        luv_ast_expr_set_unary(dest, inner_expr, tok);
         return 0;
     }
     return primary(parser, dest);
 }
 
-static int factor(Luv_Parser *parser, Luv_Expr *dest)
+static int factor(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = unary(parser, dest);
     if (err != 0)
@@ -142,21 +149,21 @@ static int factor(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = unary(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     return 0;
 }
 
-static int term(Luv_Parser *parser, Luv_Expr *dest)
+static int term(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = factor(parser, dest);
     if (err != 0)
@@ -166,21 +173,21 @@ static int term(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = factor(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     return 0;
 }
 
-static int relational(Luv_Parser *parser, Luv_Expr *dest)
+static int relational(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = term(parser, dest);
     if (err != 0)
@@ -193,15 +200,15 @@ static int relational(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = term(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     // Relational cannot be chained
@@ -213,7 +220,7 @@ static int relational(Luv_Parser *parser, Luv_Expr *dest)
     return 0;
 }
 
-static int equality(Luv_Parser *parser, Luv_Expr *dest)
+static int equality(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = relational(parser, dest);
     if (err != 0)
@@ -226,15 +233,15 @@ static int equality(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = relational(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     // Equality cannot be chained
@@ -245,7 +252,7 @@ static int equality(Luv_Parser *parser, Luv_Expr *dest)
     return 0;
 }
 
-static int and(Luv_Parser *parser, Luv_Expr *dest)
+static int and(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = equality(parser, dest);
     if (err != 0)
@@ -255,21 +262,21 @@ static int and(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = equality(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     return 0;
 }
 
-static int or(Luv_Parser *parser, Luv_Expr *dest)
+static int or(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     int err = and(parser, dest);
     if (err != 0)
@@ -279,31 +286,90 @@ static int or(Luv_Parser *parser, Luv_Expr *dest)
         Luv_Token op = curr(parser);
         advance(parser);
 
-        Luv_Expr *left = allocate_expr(parser);
+        Luv_AstExpr *left = allocate_expr(parser);
         *left = *dest;
 
-        Luv_Expr *right = allocate_expr(parser);
+        Luv_AstExpr *right = allocate_expr(parser);
         int err = and(parser, right);
         if (err != 0)
             return err;
 
-        luv_expr_set_binary(dest, left, right, op);
+        luv_ast_expr_set_binary(dest, left, right, op);
     }
 
     return 0;
 }
 
-static int expression(Luv_Parser *parser, Luv_Expr *dest)
+static int expression(Luv_Parser *parser, Luv_AstExpr *dest)
 {
     return or(parser, dest);
 }
 
-Luv_Expr *luv_parser_parse(Luv_Parser *parser)
+static int var_decl(Luv_Parser *parser, Luv_AstStmt *dest)
 {
-    Luv_Expr *expr = allocate_expr(parser);
-    int err = expression(parser, expr);
-    if (err != 0)
-        return NULL;
+    eat(parser, LUV_TT_var);
+    if (!matches(parser, 1, LUV_TT_identifier))
+        return 1;
 
-    return expr;
+    Luv_Token identifier = curr(parser);
+    advance(parser);
+
+    Luv_Token type = {0};
+    bool is_typed = false;
+    if (!matches(parser, 1, LUV_TT_equal)) {
+        // TODO: needs actual type expression
+        type = curr(parser);
+        advance(parser);
+        is_typed = true;
+    }
+
+    Luv_AstExpr *expr = NULL;
+    bool is_assigned = false;
+    if (!is_typed || matches(parser, 1, LUV_TT_equal)) {
+        eat(parser, LUV_TT_equal);
+        expr = allocate_expr(parser);
+        if (expr == NULL)
+            return 1;
+        expression(parser, expr);
+        is_assigned = true;
+    }
+
+    if (!is_assigned && !is_typed) {
+        LUV_TODO(needs either a type or expr);
+    }
+
+    luv_ast_stmt_set_var_decl(dest, identifier, type, expr, is_typed, is_assigned);
+    return 0;
+}
+
+static int statement(Luv_Parser *parser, Luv_AstStmt *dest)
+{
+    switch (curr(parser).kind) {
+    case LUV_TT_var:
+        return var_decl(parser, dest);
+        break;
+    default: {
+        Luv_AstExpr *expr = allocate_expr(parser);
+        if (!expr)
+            return 1;
+
+        int err = expression(parser, expr);
+        if (err != 0)
+            return 1;
+
+        luv_ast_stmt_set_expr(dest, expr);
+        break;
+    }
+    }
+    return 0;
+}
+
+Luv_AstStmt *luv_parser_parse(Luv_Parser *parser)
+{
+    Luv_AstStmt *stmt = allocate_stmt(parser);
+    int err = statement(parser, stmt);
+    if (err != 0) {
+        return NULL;
+    }
+    return stmt;
 }
