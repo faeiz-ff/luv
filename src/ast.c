@@ -2,9 +2,7 @@
 #include "token.h"
 #include <stdio.h>
 
-void _expr_debug(Luv_Expr *expr, size_t n)
-{
-    // idk how temporary this is, but its nice
+// idk how temporary this is, but its nice
 #define NUDGE(what)                                                                                \
     do {                                                                                           \
         for (size_t i = 0; i < n; i++)                                                             \
@@ -14,11 +12,13 @@ void _expr_debug(Luv_Expr *expr, size_t n)
 
 #define NUDGE_TWO(what)                                                                            \
     do {                                                                                           \
-        for (size_t i = 0; i < n * 2 + 2; i++)                                                     \
+        for (size_t i = 0; i < n * 2 + 1; i++)                                                     \
             printf(" ");                                                                           \
         what;                                                                                      \
     } while (0)
 
+void _expr_debug(Luv_Expr *expr, size_t n)
+{
     switch (expr->tag) {
     case LUV_EXPR_int_literal: {
         Luv_Token tok = expr->as.int_literal;
@@ -35,28 +35,28 @@ void _expr_debug(Luv_Expr *expr, size_t n)
     case LUV_EXPR_binary: {
         NUDGE(printf("binary:\n"));
         NUDGE_TWO(printf("op: %s\n", Luv_TokenType_Lexeme[expr->as.binary.op.kind]));
-        NUDGE(_expr_debug(expr->as.binary.left, n + 2));
-        NUDGE(_expr_debug(expr->as.binary.right, n + 2));
+        NUDGE(_expr_debug(expr->as.binary.left, n + 1));
+        NUDGE(_expr_debug(expr->as.binary.right, n + 1));
         break;
     }
 
     case LUV_EXPR_unary: {
         NUDGE(printf("unary:\n"));
         NUDGE_TWO(printf("op: %s\n", Luv_TokenType_Lexeme[expr->as.unary.op.kind]));
-        NUDGE(_expr_debug(expr->as.unary.expr, n + 2));
+        NUDGE(_expr_debug(expr->as.unary.expr, n + 1));
         break;
     }
 
     case LUV_EXPR_grouping: {
         NUDGE(printf("grouping: \n"));
-        NUDGE(_expr_debug(expr->as.grouping.expr, n + 2));
+        NUDGE(_expr_debug(expr->as.grouping.expr, n + 1));
         break;
     }
 
     default:
         LUV_UNREACHABLE(expr debug print);
     }
+}
 
 #undef NUDGE
 #undef NUDGE_TWO
-}
