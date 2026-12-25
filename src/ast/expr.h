@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "token.h"
+#include "../token.h"
 
 typedef enum {
     LUV_EXPR_int_literal,

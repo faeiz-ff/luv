@@ -1,7 +1,7 @@
 #ifndef LUV_PARSER_H
 #define LUV_PARSER_H
 
-#include "ast.h"
+#include "ast/expr.h"
 #include "lexer.h"
 #include "utils/allocator.h"
 #include "utils/arena.h"

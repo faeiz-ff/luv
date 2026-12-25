@@ -1,5 +1,5 @@
-#include "ast.h"
-#include "token.h"
+#include "expr.h"
+#include "../token.h"
 #include <stdio.h>
 
 // idk how temporary this is, but its nice

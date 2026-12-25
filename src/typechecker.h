@@ -1,7 +1,7 @@
 #ifndef LUV_TYPECHECKER_H
 #define LUV_TYPECHECKER_H
 
-#include "ast.h"
+#include "ast/expr.h"
 
 typedef enum {
     LUV_TYPE_bool,

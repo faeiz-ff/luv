@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "token.h"
+#include "typechecker.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -22,7 +23,7 @@
 int main(void)
 {
     Luv_Arena arena = {0};
-    if (luv_arena_init(&arena, 64 * 1024) != 0)
+    if (luv_arena_init(&arena, 10 * 1024) != 0)
         exit(67);
 
     Luv_Lexer lexer = luv_lexer_init(luv_arena_allocator(&arena));
@@ -37,7 +38,8 @@ int main(void)
 
     fclose(f);
 
-    luv_lexer_lex(&lexer, sb.items);
+    sb.length = 0;
+    luv_lexer_lex_all(&lexer, luv_sv_from_sb(&sb));
 
     Luv_Tokens toks = lexer.tokens;
     for (size_t i = 0; i < toks.length; i++) {
@@ -45,10 +47,21 @@ int main(void)
         printf("%2d:%d: %s\n", tok.x, tok.y, Luv_TokenType_Lexeme[tok.kind]);
     }
 
-    Luv_Parser parser = luv_parser_init(luv_arena_allocator(&arena), toks);
+    Luv_Parser parser = luv_parser_init(&arena, toks);
     Luv_Expr *expr = luv_parser_parse(&parser);
+    if (expr == NULL) {
+        luv_arena_destroy(&arena);
+        return 1;
+    };
+
     _expr_debug(expr, 0);
-    printf("\n");
+
+    Luv_Type type;
+    int err = luv_type_infer_expr(expr, &type);
+    if (err == 0)
+        printf("%s\n", Luv_Type_Lexeme[type]);
+    else
+        printf("type err\n");
 
     luv_arena_destroy(&arena);
     return 0;

@@ -1,5 +1,5 @@
 #include "parser.h"
-#include "ast.h"
+#include "ast/expr.h"
 #include "token.h"
 #include "utils/arena.h"
 #include "utils/common.h"

@@ -1,5 +1,5 @@
 #include "typechecker.h"
-#include "ast.h"
+#include "ast/expr.h"
 #include "token.h"
 #include "utils/common.h"
 
